@@ -231,14 +231,21 @@ function s:do_debounced_redraw() abort
 endfunction
 
 function pum#popup#_redraw_scroll() abort
-  const pum = pum#_get()
-
-  " NOTE: normal redraw does not work...
-  " And incsearch hack does not work in neovim.
-  call win_execute(pum.id,
-        \ has('nvim') ? 'redraw' : 'call pum#popup#_redraw()')
-  if has('nvim') && &laststatus ==# 3
-    redrawstatus
+  if has('nvim')
+    call win_execute(pum#_get().id, 'redraw')
+    if &laststatus ==# 3
+      redrawstatus
+    endif
+  else
+    " Scroll the viewport explicitly, then redraw with the editor cursor active.
+    const pum = pum#_get()
+    const pos = popup_getpos(pum.id)
+    const row = pum.cursor > 0 ? pum.cursor : getcurpos(pum.id)[1]
+    const first = max([row - pos.core_height + 1, min([pos.firstline, row])])
+    call popup_setoptions(pum.id, #{firstline: first})
+    " Invalidate the popup's cached row colors without redrawing the whole screen.
+    call setwinvar(pum.id, '&wincolor', getwinvar(pum.id, '&wincolor'))
+    redraw
   endif
 
   if getcmdwintype() !=# ''
